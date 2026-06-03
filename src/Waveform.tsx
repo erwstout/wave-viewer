@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Box } from "@buschschwick/uac-ui";
 import {
   binsForWidth,
   computePeaks,
@@ -66,12 +67,8 @@ export default function Waveform({
   }, [peaks, width, height, primaryColor, bgColor, barWidth, barGap]);
 
   return (
-    <div
-      ref={containerRef}
-      className="w-full"
-      style={{ backgroundColor: bgColor, height }}
-    >
+    <Box ref={containerRef} sx={{ width: "100%", backgroundColor: bgColor, height }}>
       <canvas ref={canvasRef} />
-    </div>
+    </Box>
   );
 }
