@@ -1,4 +1,15 @@
 import { useState } from "react";
+import {
+  UacThemeProvider,
+  useUacColors,
+  ColorField,
+  Box,
+  Stack,
+  Button,
+  Typography,
+  SectionLabel,
+  CircularProgress,
+} from "@buschschwick/uac-ui";
 import FileDrop from "./FileDrop";
 import Waveform from "./Waveform";
 import { decodeAudioFile } from "./lib/audio";
@@ -9,12 +20,38 @@ type LoadedAudio = {
   fileName: string;
 };
 
+/**
+ * Owns the user-chosen colors and hands them to `UacThemeProvider`, which
+ * recolors the whole UI live (background + primary, with a readable foreground
+ * derived automatically). Everything below reads those colors via
+ * `useUacColors`.
+ */
 export default function App() {
+  const [bgColor, setBgColor] = useState("#000000");
+  const [primaryColor, setPrimaryColor] = useState("#ffffff");
+
+  return (
+    <UacThemeProvider
+      backgroundColor={bgColor}
+      primaryColor={primaryColor}
+      onColorsChange={({ backgroundColor, primaryColor }) => {
+        setBgColor(backgroundColor);
+        setPrimaryColor(primaryColor);
+      }}
+    >
+      <Studio />
+    </UacThemeProvider>
+  );
+}
+
+const SHELL_SX = { width: "100%", maxWidth: 1152, mx: "auto", px: 3 } as const;
+
+function Studio() {
+  const { backgroundColor, primaryColor, foreground, setBackgroundColor, setPrimaryColor } =
+    useUacColors();
   const [audio, setAudio] = useState<LoadedAudio | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [bgColor, setBgColor] = useState("#000000");
-  const [primaryColor, setPrimaryColor] = useState("#ffffff");
   const [exporting, setExporting] = useState(false);
 
   async function handleFile(file: File) {
@@ -24,8 +61,7 @@ export default function App() {
       const buffer = await decodeAudioFile(file);
       setAudio({ buffer, fileName: file.name });
     } catch (e) {
-      const msg = e instanceof Error ? e.message : "Failed to decode file";
-      setError(msg);
+      setError(e instanceof Error ? e.message : "Failed to decode file");
     } finally {
       setLoading(false);
     }
@@ -35,169 +71,95 @@ export default function App() {
     if (!audio) return;
     setExporting(true);
     try {
-      await exportWaveformPng(
-        audio.buffer,
-        primaryColor,
-        bgColor,
-        audio.fileName
-      );
+      await exportWaveformPng(audio.buffer, primaryColor, backgroundColor, audio.fileName);
     } catch (e) {
-      const msg = e instanceof Error ? e.message : "Failed to export PNG";
-      setError(msg);
+      setError(e instanceof Error ? e.message : "Failed to export PNG");
     } finally {
       setExporting(false);
     }
   }
 
-  const fg = readableForeground(bgColor);
-
   return (
-    <div
-      className="min-h-screen"
-      style={{ backgroundColor: bgColor, color: fg }}
-    >
-      <header
-        className="border-b"
-        style={{ borderColor: withAlpha(fg, 0.15) }}
-      >
-        <div className="mx-auto max-w-6xl px-6 py-6 flex items-baseline justify-between">
-          <h1 className="text-2xl font-semibold tracking-tight font-mono">
-            wave-viewer
-          </h1>
-          <p
-            className="text-xs font-mono"
-            style={{ color: withAlpha(fg, 0.5) }}
-          >
-            waveform tool
-          </p>
-        </div>
-      </header>
+    <Box sx={{ minHeight: "100vh", bgcolor: "background.default", color: "text.primary" }}>
+      <Box component="header" sx={{ borderBottom: 1, borderColor: "divider" }}>
+        <Box
+          sx={{ ...SHELL_SX, py: 3, display: "flex", alignItems: "baseline", justifyContent: "space-between" }}
+        >
+          <Typography variant="h1">wave-viewer</Typography>
+          <SectionLabel>waveform tool</SectionLabel>
+        </Box>
+      </Box>
 
-      <main className="mx-auto max-w-6xl px-6 py-10">
+      <Box component="main" sx={{ ...SHELL_SX, py: 5 }}>
         {!audio ? (
-          <div className="mt-8">
+          <Stack spacing={4} sx={{ mt: 4 }}>
             <FileDrop onFile={handleFile} disabled={loading} />
             {loading && (
-              <p
-                className="mt-6 text-center font-mono text-xs uppercase tracking-wider"
-                style={{ color: withAlpha(fg, 0.6) }}
-              >
-                decoding…
-              </p>
+              <Stack direction="row" spacing={1.5} justifyContent="center" alignItems="center">
+                <CircularProgress size={14} />
+                <SectionLabel>decoding…</SectionLabel>
+              </Stack>
             )}
             {error && (
-              <p className="mt-6 text-center font-mono text-xs text-red-400">
+              <Typography variant="caption" color="error" align="center">
                 {error}
-              </p>
+              </Typography>
             )}
-          </div>
+          </Stack>
         ) : (
-          <div className="flex flex-col gap-6">
-            <div className="flex items-baseline justify-between gap-4 flex-wrap">
-              <div>
-                <p className="font-mono text-sm">{audio.fileName}</p>
-                <p
-                  className="font-mono text-xs uppercase tracking-wider mt-1"
-                  style={{ color: withAlpha(fg, 0.5) }}
-                >
-                  {formatDuration(audio.buffer.duration)} ·{" "}
-                  {audio.buffer.numberOfChannels === 1 ? "mono" : "stereo"} ·{" "}
-                  {Math.round(audio.buffer.sampleRate / 1000)}k
-                </p>
-              </div>
-            </div>
+          <Stack spacing={3}>
+            <Box>
+              <Typography variant="body2">{audio.fileName}</Typography>
+              <SectionLabel sx={{ mt: 0.5 }}>
+                {formatDuration(audio.buffer.duration)} ·{" "}
+                {audio.buffer.numberOfChannels === 1 ? "mono" : "stereo"} ·{" "}
+                {Math.round(audio.buffer.sampleRate / 1000)}k
+              </SectionLabel>
+            </Box>
 
-            <Waveform
-              buffer={audio.buffer}
-              primaryColor={primaryColor}
-              bgColor={bgColor}
-            />
+            <Waveform buffer={audio.buffer} primaryColor={primaryColor} bgColor={backgroundColor} />
 
-            <div
-              className="flex flex-wrap items-center gap-3 pt-2 border-t"
-              style={{ borderColor: withAlpha(fg, 0.15) }}
+            <Stack
+              direction="row"
+              spacing={3}
+              alignItems="center"
+              flexWrap="wrap"
+              useFlexGap
+              sx={{ pt: 1, borderTop: 1, borderColor: "divider" }}
             >
-              <ColorField
-                label="bg"
-                value={bgColor}
-                onChange={setBgColor}
-                fg={fg}
-              />
-              <ColorField
-                label="primary"
-                value={primaryColor}
-                onChange={setPrimaryColor}
-                fg={fg}
-              />
-              <div className="flex-1" />
-              <button
-                onClick={handleExport}
-                disabled={exporting}
-                className="px-3 py-1.5 text-xs font-mono uppercase tracking-wider border disabled:opacity-50"
-                style={{
-                  borderColor: fg,
-                  backgroundColor: fg,
-                  color: bgColor,
-                }}
-              >
+              <ColorField label="bg" value={backgroundColor} onChange={setBackgroundColor} />
+              <ColorField label="primary" value={primaryColor} onChange={setPrimaryColor} />
+              <Box sx={{ flex: 1 }} />
+              <Button variant="contained" onClick={handleExport} disabled={exporting}>
                 {exporting ? "saving…" : "save png"}
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="outlined"
                 onClick={() => {
                   setAudio(null);
                   setError(null);
                 }}
-                className="px-3 py-1.5 text-xs font-mono uppercase tracking-wider border hover:opacity-80"
-                style={{ borderColor: withAlpha(fg, 0.4), color: fg }}
               >
                 new file
-              </button>
-            </div>
+              </Button>
+            </Stack>
 
             {error && (
-              <p className="font-mono text-xs text-red-400">{error}</p>
+              <Typography variant="caption" color="error">
+                {error}
+              </Typography>
             )}
-          </div>
+          </Stack>
         )}
-      </main>
+      </Box>
 
-      <footer
-        className="mx-auto max-w-6xl px-6 py-10 text-center text-xs font-mono"
-        style={{ color: withAlpha(fg, 0.4) }}
+      <Box
+        component="footer"
+        sx={{ ...SHELL_SX, py: 5, textAlign: "center", color: foreground, opacity: 0.4 }}
       >
-        <p>client-side only · png export at 3840×1080</p>
-      </footer>
-    </div>
-  );
-}
-
-function ColorField({
-  label,
-  value,
-  onChange,
-  fg,
-}: {
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-  fg: string;
-}) {
-  return (
-    <label className="flex items-center gap-2 font-mono text-xs uppercase tracking-wider cursor-pointer">
-      <span style={{ color: withAlpha(fg, 0.6) }}>{label}</span>
-      <span
-        className="relative inline-block w-8 h-8 border"
-        style={{ borderColor: withAlpha(fg, 0.4), backgroundColor: value }}
-      >
-        <input
-          type="color"
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          className="absolute inset-0 opacity-0 cursor-pointer"
-        />
-      </span>
-      <span style={{ color: withAlpha(fg, 0.6) }}>{value}</span>
-    </label>
+        <Typography variant="caption">client-side only · png export at 3840×1080</Typography>
+      </Box>
+    </Box>
   );
 }
 
@@ -205,26 +167,4 @@ function formatDuration(seconds: number): string {
   const m = Math.floor(seconds / 60);
   const s = Math.floor(seconds % 60);
   return `${m}:${s.toString().padStart(2, "0")}`;
-}
-
-function readableForeground(bgHex: string): string {
-  const { r, g, b } = hexToRgb(bgHex);
-  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-  return luminance > 0.5 ? "#000000" : "#ffffff";
-}
-
-function hexToRgb(hex: string): { r: number; g: number; b: number } {
-  let h = hex.replace("#", "");
-  if (h.length === 3)
-    h = h
-      .split("")
-      .map((c) => c + c)
-      .join("");
-  const n = parseInt(h, 16);
-  return { r: (n >> 16) & 0xff, g: (n >> 8) & 0xff, b: n & 0xff };
-}
-
-function withAlpha(hex: string, alpha: number): string {
-  const { r, g, b } = hexToRgb(hex);
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }

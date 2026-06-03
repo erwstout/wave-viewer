@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { Box, SectionLabel, Typography } from "@buschschwick/uac-ui";
 
 type Props = {
   onFile: (file: File) => void;
@@ -7,6 +8,10 @@ type Props = {
 
 const ACCEPT = ".wav,.mp3,audio/wav,audio/mpeg,audio/x-wav";
 
+/**
+ * Dashed drop zone for an audio file. Borders/text use the theme's foreground
+ * alpha ramp so it recolors with the rest of the app.
+ */
 export default function FileDrop({ onFile, disabled }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
@@ -17,7 +22,7 @@ export default function FileDrop({ onFile, disabled }: Props) {
   }
 
   return (
-    <div
+    <Box
       onDragOver={(e) => {
         e.preventDefault();
         setOver(true);
@@ -36,25 +41,38 @@ export default function FileDrop({ onFile, disabled }: Props) {
         if (disabled) return;
         if (e.key === "Enter" || e.key === " ") inputRef.current?.click();
       }}
-      className={
-        "w-full max-w-2xl mx-auto border border-dashed cursor-pointer select-none " +
-        "px-10 py-20 flex flex-col items-center justify-center gap-3 transition-colors " +
-        (over
-          ? "border-white text-white"
-          : "border-white/40 text-white/70 hover:border-white hover:text-white")
-      }
+      sx={{
+        width: "100%",
+        maxWidth: 672,
+        mx: "auto",
+        px: 5,
+        py: 10,
+        border: "1px dashed",
+        borderColor: over ? "text.primary" : "divider",
+        color: over ? "text.primary" : "text.secondary",
+        cursor: disabled ? "not-allowed" : "pointer",
+        userSelect: "none",
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 1.5,
+        transition: "color .15s, border-color .15s",
+        "&:hover": disabled
+          ? undefined
+          : { borderColor: "text.primary", color: "text.primary" },
+      }}
     >
-      <p className="font-mono text-sm uppercase tracking-wider">
-        drop a .wav or .mp3 file
-      </p>
-      <p className="font-mono text-xs text-white/40">or click to browse</p>
-      <input
+      <SectionLabel>drop a .wav or .mp3 file</SectionLabel>
+      <Typography variant="caption">or click to browse</Typography>
+      <Box
+        component="input"
         ref={inputRef}
         type="file"
         accept={ACCEPT}
-        className="hidden"
-        onChange={(e) => handleFiles(e.target.files)}
+        sx={{ display: "none" }}
+        onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleFiles(e.target.files)}
       />
-    </div>
+    </Box>
   );
 }
